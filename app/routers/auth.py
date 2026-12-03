@@ -8,7 +8,7 @@ from app.core.auth import (
     send_refresh_token,
 )
 from app.core.auth import login as login_user
-from app.core.user import register_user
+from app.core.user import register_user, user_delete_self
 from app.db import SessionDep
 from app.lib.exceptions.http import AuthorizationError, ConflictError
 from app.lib.responses import responses
@@ -47,3 +47,8 @@ async def exchange(
 @router.get("/me", responses=responses(AuthorizationError), status_code=200)
 async def get_me(user: CurrentUser) -> User:
     return User.model_validate(user)
+
+
+@router.delete("/me", responses=responses(AuthorizationError), status_code=204)
+async def delete_me(session: SessionDep, user: CurrentUser):
+    await user_delete_self(session, user)

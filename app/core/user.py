@@ -1,17 +1,23 @@
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import select
+from sqlalchemy.sql.functions import count
+from sqlmodel import col, select
 
 from app.core.hasher import hash_password
 from app.db import Session, get_session_ctx
-from app.lib.exceptions.http import ConflictError
+from app.lib.exceptions.http import ConflictError, ForbiddenError, NotFoundError
 from app.lib.logger import get_logger
 from app.lib.snowflake import SnowflakeId
+from app.models.types.time import Timestamp
 from app.models.user import (
     AdminCreateUserRequest,
     CreateUserRequest,
+    PatchUserRoleRequest,
     RegisterUserRequest,
+    UserCount,
+    UserPaginationResult,
     UserRole,
     UserTable,
+    UserWithEnabledStatus,
 )
 from app.settings import settings
 
@@ -93,23 +99,108 @@ async def create_superuser():
             )
 
 
-async def get_user_by_id(session: Session, id: SnowflakeId):
-    return await session.scalar(
-        select(UserTable).where(
-            UserTable.id == id,
-            UserTable.enabled,
-        )
-    )
+async def get_user_by_id(session: Session, id: SnowflakeId, check_enabled: bool = True):
+    query = select(UserTable).where(UserTable.id == id)
+    if check_enabled:
+        query = query.where(UserTable.enabled)
+    return await session.scalar(query)
 
 
-async def get_user_by_name(session: Session, username: str):
-    return await session.scalar(
-        select(UserTable).where(
-            UserTable.username == username,
-            UserTable.enabled,
-        )
-    )
+async def get_user_by_name(session: Session, username: str, check_enabled: bool = True):
+    query = select(UserTable).where(UserTable.username == username)
+    if check_enabled:
+        query = query.where(UserTable.enabled)
+    return await session.scalar(query)
 
 
 def is_user_an_administrator(user: UserTable):
     return user.role in (UserRole.ADMIN, UserRole.SUPERUSER)
+
+
+async def get_total_user_count(session: Session, before: Timestamp):
+    query = select(count()).select_from(UserTable).where(UserTable.created_at < before)
+    return UserCount(count=await session.scalar(query) or 0)
+
+
+async def paginate_users(
+    session: Session,
+    page: int,
+    size: int,
+    before: Timestamp,
+) -> UserPaginationResult:
+    query = (
+        select(UserTable)
+        .where(UserTable.created_at < before)
+        .order_by(col(UserTable.created_at).desc())
+        .limit(size)
+        .offset(page * size)
+    )
+    users = [
+        UserWithEnabledStatus.model_validate(user)
+        for user in await session.scalars(query)
+    ]
+
+    return UserPaginationResult(
+        items=users,
+        size=size,
+        page=page,
+        count=len(users),
+    )
+
+
+async def change_user_role(
+    session: Session,
+    admin: UserTable,
+    request: PatchUserRoleRequest,
+):
+    user = await get_user_by_id(session, request.for_user, check_enabled=False)
+    if not user:
+        raise NotFoundError
+
+    if is_user_an_administrator(admin) and admin.role != UserRole.SUPERUSER:
+        raise ForbiddenError(message="Can't change the role of this user")
+
+    user.role = request.role
+    session.add(user)
+    await session.commit()
+    await session.refresh(user)
+
+    logger.info(
+        "Admin %r (%s) has changed %r (%s)'s role to %r",
+        admin.username,
+        admin.id,
+        user.username,
+        user.id,
+        user.role.value,
+    )
+
+    return user
+
+
+async def delete_user(session: Session, user: UserTable):
+    user.enabled = False
+    session.add(user)
+    await session.commit()
+
+
+async def admin_delete_user(session: Session, admin: UserTable, user: UserTable):
+    if is_user_an_administrator(admin) and admin.role != UserRole.SUPERUSER:
+        raise ForbiddenError(message="Can't change the role of this user")
+
+    await delete_user(session, user)
+    logger.info(
+        "Admin %r (%s) deleted the user %r (%s)",
+        admin.username,
+        admin.id,
+        user.username,
+        user.id,
+    )
+
+
+async def user_delete_self(session: Session, user: UserTable):
+    await delete_user(session, user)
+    logger.info(
+        "User %r (%s) deleted their account",
+        user.username,
+        user.id,
+    )

@@ -84,7 +84,7 @@ CurrentOptionalUser = Annotated[UserTable | None, Depends(get_current_optional_u
 
 
 async def get_current_admin(user: CurrentUser):
-    if is_user_an_administrator(user):
+    if not is_user_an_administrator(user):
         raise ForbiddenError
     return user
 
@@ -107,7 +107,7 @@ async def get_refresh_token_by_id(session: Session, id: str):
             RefreshTokenTable.token == id,
         )
     )
-    if token and token.expires_at >= utc_now():
+    if token and token.expires_at <= utc_now():
         await session.delete(token)
         await session.commit()
         return None

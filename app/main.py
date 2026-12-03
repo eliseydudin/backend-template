@@ -8,6 +8,7 @@ from app.core.user import create_superuser
 from app.lib.exceptions.http import HTTPException, ValidationError
 from app.lib.logger import get_logger, setup_logger
 from app.lib.responses import responses
+from app.routers.admin import router as admin_router
 from app.routers.auth import router as auth_router
 
 logger = get_logger("app")
@@ -23,6 +24,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(admin_router)
 app.include_router(auth_router)
 
 

@@ -3,6 +3,7 @@ from enum import auto
 from pydantic import field_validator, model_validator
 from sqlmodel import Field
 
+from app.lib.snowflake import SnowflakeIdRequireStr
 from app.models.base import (
     Base,
     PrimaryKeyBase,
@@ -70,6 +71,10 @@ class User(UserExtraBase):
     pass
 
 
+class UserWithEnabledStatus(UserExtraBase):
+    enabled: bool
+
+
 class RegisterUserRequest(UserBase):
     password: str = Field(
         min_length=8,
@@ -91,8 +96,22 @@ class AdminCreateUserRequest(CreateUserRequest):
 
 
 class UserPaginationResult(Base):
-    items: list[User]
+    items: list[UserWithEnabledStatus]
     size: int
     page: int
     count: int
-    is_at_end: bool
+
+
+class UserCount(Base):
+    count: int
+
+
+class PatchUserRoleRequest(Base):
+    for_user: SnowflakeIdRequireStr
+    role: UserRole
+
+    @model_validator(mode="after")
+    def validate_user_role(self):
+        if self.role == UserRole.SUPERUSER:
+            raise ValueError("Can't instantiate a Superuser user this way")
+        return self

@@ -3,11 +3,26 @@ name = "backend-template-v3"
 version = "0.1.0"
 description = "A template for a backend FastAPI service."
 readme = "README.md"
-authors = [
-    { name = "eliseydudin", email = "dudinelisey630@gmail.com" }
-]
+authors = [{ name = "eliseydudin", email = "dudinelisey630@gmail.com" }]
 requires-python = ">=3.14"
 dependencies = [
-    "fastapi[standard]>=0.165.0",
+	"asyncpg>=0.32.0",
+	"cryptography>=51.0.0",
+	"fastapi[standard]>=0.165.0",
+	"greenlet>=3.5.6",
+	"pwdlib[argon2]>=0.4.2",
+	"pydantic-settings>=2.16.4",
+	"pyjwt>=2.15.1",
+	"sqlmodel>=0.0.50",
 ]
 
+[dependency-groups]
+dev = ["alembic>=1.20.1"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = [
+	"Depends",
+	"fastapi.Depends",
+	"Query",
+	"fastapi.Query",
+]

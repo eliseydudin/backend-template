@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.core.user import create_superuser
+from app.api.user import create_superuser
 from app.lib.exceptions.http import HTTPException, ValidationError
 from app.lib.logger import get_logger, setup_logger
 from app.lib.responses import responses

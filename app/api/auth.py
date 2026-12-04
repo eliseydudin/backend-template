@@ -6,8 +6,8 @@ from fastapi.security.oauth2 import OAuth2PasswordBearer
 from pydantic import ValidationError
 from sqlmodel import select
 
-from app.core.hasher import check_dummy_hash, check_password
-from app.core.user import (
+from app.api.hasher import check_dummy_hash, check_password
+from app.api.user import (
     get_user_by_id,
     get_user_by_name,
     is_user_an_administrator,

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Query
 
-from app.core.auth import CurrentAdmin
-from app.core.user import (
+from app.api.auth import CurrentAdmin
+from app.api.user import (
     admin_create_user,
     admin_delete_user,
     change_user_role,

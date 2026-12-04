@@ -1,14 +1,14 @@
 from fastapi import APIRouter, Depends, Response
 from fastapi.security.oauth2 import OAuth2PasswordRequestFormStrict
 
-from app.core.auth import (
+from app.api.auth import (
     CurrentUser,
     RefreshTokenDep,
     exchange_refresh_token,
     send_refresh_token,
 )
-from app.core.auth import login as login_user
-from app.core.user import register_user, user_delete_self
+from app.api.auth import login as login_user
+from app.api.user import register_user, user_delete_self
 from app.db import SessionDep
 from app.lib.exceptions.http import AuthorizationError, ConflictError
 from app.lib.responses import responses

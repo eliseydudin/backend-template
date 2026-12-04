@@ -2,7 +2,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.sql.functions import count
 from sqlmodel import col, select
 
-from app.core.hasher import hash_password
+from app.api.hasher import hash_password
 from app.db import Session, get_session_ctx
 from app.lib.exceptions.http import ConflictError, ForbiddenError, NotFoundError
 from app.lib.logger import get_logger

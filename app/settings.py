@@ -1,6 +1,6 @@
 from os import path
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import field_validator, model_validator
 from pydantic_extra_types.dsn import PostgresDsn
 from pydantic_settings import BaseSettings
 
@@ -9,7 +9,9 @@ class Settings(BaseSettings):
     model_config = {"env_file": ".env" if path.exists(".env") else None}
 
     database_url: PostgresDsn
+
     jwt_token: str
+
     debug: bool = False
 
     base_domain: str | None = None
@@ -18,7 +20,7 @@ class Settings(BaseSettings):
     superuser_username: str | None = None
     superuser_password: str | None = None
 
-    machine_id: int = Field()
+    machine_id: int
 
     @field_validator("database_url", mode="after")
     @classmethod

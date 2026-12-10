@@ -25,8 +25,10 @@ class ErrorCode(PascalCaseEnum):
 class HTTPException(Exception):
     status_code: ClassVar[int] = 400
 
-    message: str | None = None
-    detail: dict[str, Any] | None = Field(default=None)
+    message: str | None = Field(
+        default=None, schema_extra={"examples": [None, "An error occured"]}
+    )
+    detail: dict[str, Any] | None = Field(default=None, schema_extra={"examples": [{}]})
     occured_at: Timestamp = Field(default_factory=utc_now)
     error_code: ErrorCode = ErrorCode.ERROR_OCCURED
 
@@ -86,7 +88,7 @@ class ServiceUnavailableError(HTTPException):
 
 @dataclass(kw_only=True, config={"alias_generator": to_camel})
 class ValidationError(HTTPException):
-    errors: Sequence[Any]
+    errors: Sequence[Any] = Field(schema_extra={"examples": [[]]})
     status_code = 422
     error_code: ErrorCode = ErrorCode.VALIDATION_FAILED
 

@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Query
 
 from app.api.auth import CurrentAdmin
@@ -27,6 +29,7 @@ from app.models.user import (
     User,
     UserCount,
     UserPaginationResult,
+    UserRole,
     UserWithEnabledStatus,
 )
 
@@ -107,6 +110,25 @@ async def admin_delete_user_by_id(
     await admin_delete_user(session, admin, user)
 
 
+@router.patch(
+    "/users/id/{id}/role",
+    responses=responses(AuthorizationError, ForbiddenError),
+    status_code=200,
+)
+async def admin_change_role_by_id(
+    admin: CurrentAdmin,
+    session: SessionDep,
+    id: SnowflakeId,
+    to: Literal[UserRole.USER, UserRole.ADMIN] = Query(default=UserRole.USER),
+) -> UserWithEnabledStatus:
+    user = await change_user_role(
+        session,
+        admin,
+        PatchUserRoleRequest(for_user=id, role=to),
+    )
+    return UserWithEnabledStatus.model_validate(user)
+
+
 @router.get(
     "/users/name/{name}",
     responses=responses(AuthorizationError, ForbiddenError, NotFoundError),
@@ -120,18 +142,4 @@ async def admin_get_user_by_name(
     user = await get_user_by_name(session, name, check_enabled=False)
     if not user:
         raise NotFoundError
-    return UserWithEnabledStatus.model_validate(user)
-
-
-@router.patch(
-    "/users/role",
-    responses=responses(AuthorizationError, ForbiddenError),
-    status_code=200,
-)
-async def admin_change_role_by_id(
-    admin: CurrentAdmin,
-    session: SessionDep,
-    req: PatchUserRoleRequest,
-) -> UserWithEnabledStatus:
-    user = await change_user_role(session, admin, req)
     return UserWithEnabledStatus.model_validate(user)

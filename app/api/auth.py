@@ -20,18 +20,20 @@ from app.models.auth import (
     AuthToken,
     AuthTokenResponse,
     RefreshToken,
+    RefreshTokenResponse,
     RefreshTokenTable,
 )
-from app.models.types.time import Timestamp, utc_now
+from app.models.types.time import utc_now
 from app.models.user import UserTable
 from app.settings import settings
 
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl="/auth/login",
-    refreshUrl="/auth/exchange",
+    refreshUrl="/auth/refresh",
     auto_error=False,
 )
 oauth2_scheme.make_not_authenticated_error = lambda: AuthorizationError()  # type: ignore
+encoded_refresh_token = settings.refresh_token_secret.encode()
 
 
 def encode_token(token: AuthToken) -> str:
@@ -50,12 +52,6 @@ def decode_token(token: str):
             algorithms=["HS256"],
         )
     )
-
-
-def encode_refresh_token(token: RefreshToken):
-    hash = sha256(settings.refresh_token_secret.encode())
-    hash.update(token.token.encode())
-    return hash.digest()
 
 
 async def _get_current_user(session: Session, token: str):
@@ -99,13 +95,21 @@ async def get_current_admin(user: CurrentUser):
 
 CurrentAdmin = Annotated[UserTable, Depends(get_current_admin)]
 
+# Refresh tokens
+
+
+def encode_public_refresh_token(token: RefreshToken):
+    hash = sha256(encoded_refresh_token)
+    hash.update(token.token.encode())
+    return hash.digest()
+
 
 async def get_refresh_token_in_database(session: Session, public_token: RefreshToken):
-    token = await session.scalar(
-        select(RefreshTokenTable).where(
-            RefreshTokenTable.token_hash == encode_refresh_token(public_token)
-        )
+    to_search_for = encode_public_refresh_token(public_token)
+    query = select(RefreshTokenTable).where(
+        RefreshTokenTable.token_hash == to_search_for
     )
+    token = await session.scalar(query)
 
     if token and token.expires_at <= utc_now():
         await session.delete(token)
@@ -116,38 +120,40 @@ async def get_refresh_token_in_database(session: Session, public_token: RefreshT
 
 
 async def exchange_refresh_token(session: Session, token: RefreshTokenTable):
-    if not token or not token.user:
+    if not token.user:
         raise AuthorizationError
 
-    auth_token = AuthToken(sub=token.user.id, role=token.user.role)
     refresh_tok = RefreshToken()
-    token.token_hash = encode_refresh_token(refresh_tok)
+    token.token_hash = encode_public_refresh_token(refresh_tok)
     token.expires_at = utc_now() + timedelta(days=14)
     session.add(token)
     await session.commit()
 
+    auth_token = AuthToken(sub=token.user.id, role=token.user.role)
+
     return (
         AuthTokenResponse(access_token=encode_token(auth_token)),
-        refresh_tok,
-        token.expires_at,
+        RefreshTokenResponse(token=refresh_tok.token, expires_at=token.expires_at),
     )
 
 
 async def add_token_to_table(session: Session, user: UserTable, token: RefreshToken):
-    token_table = RefreshTokenTable(token_hash=encode_refresh_token(token), user=user)
+    token_table = RefreshTokenTable(
+        token_hash=encode_public_refresh_token(token),
+        user=user,
+    )
     session.add(token_table)
     return token_table
 
 
 def send_refresh_token(
-    token: RefreshToken,
-    expires_at: Timestamp,
+    resp: RefreshTokenResponse,
     response: Response,
 ):
     response.set_cookie(
         key="refresh_token",
-        value=token.token,
-        expires=expires_at,
+        value=resp.token,
+        expires=resp.expires_at,
         domain=settings.cookie_domain,
         httponly=True,
         samesite="none",
@@ -196,6 +202,9 @@ async def login(session: Session, username: str, password: str, response: Respon
     token = RefreshToken()
     refresh_token = await add_token_to_table(session, user, token)
     await session.commit()
-    send_refresh_token(token, refresh_token.expires_at, response)
+    send_refresh_token(
+        RefreshTokenResponse(token=token.token, expires_at=refresh_token.expires_at),
+        response,
+    )
 
     return AuthTokenResponse(access_token=encode_token(auth_token))

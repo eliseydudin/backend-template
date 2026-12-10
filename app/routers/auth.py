@@ -39,12 +39,12 @@ async def refresh(
     refresh_token: RefreshTokenDep,
     response: Response,
 ) -> AuthTokenResponse:
-    auth_token, new_refresh_token, expires_at = await exchange_refresh_token(
+    auth_token_resp, refresh_token_resp = await exchange_refresh_token(
         session,
         refresh_token,
     )
-    send_refresh_token(new_refresh_token, expires_at, response)
-    return auth_token
+    send_refresh_token(refresh_token_resp, response)
+    return auth_token_resp
 
 
 @router.get("/me", responses=responses(AuthorizationError), status_code=200)

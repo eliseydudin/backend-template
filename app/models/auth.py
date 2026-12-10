@@ -46,3 +46,7 @@ class RefreshTokenTable(PrimaryKeyBase, table=True):
     user: UserTable | None = Relationship(
         sa_relationship_kwargs={"lazy": "selectin"},
     )
+
+
+class RefreshTokenResponse(RefreshToken):
+    expires_at: Timestamp

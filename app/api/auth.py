@@ -1,3 +1,5 @@
+from datetime import timedelta
+from hashlib import sha256
 from typing import Annotated
 
 import jwt
@@ -20,7 +22,7 @@ from app.models.auth import (
     RefreshToken,
     RefreshTokenTable,
 )
-from app.models.types.time import utc_now
+from app.models.types.time import Timestamp, utc_now
 from app.models.user import UserTable
 from app.settings import settings
 
@@ -35,7 +37,7 @@ oauth2_scheme.make_not_authenticated_error = lambda: AuthorizationError()  # typ
 def encode_token(token: AuthToken) -> str:
     return jwt.encode(
         token.model_dump(mode="json"),
-        key=settings.jwt_token,
+        key=settings.access_token_secret,
         algorithm="HS256",
     )
 
@@ -44,10 +46,16 @@ def decode_token(token: str):
     return AuthToken.model_validate(
         jwt.decode(
             token,
-            key=settings.jwt_token,
+            key=settings.access_token_secret,
             algorithms=["HS256"],
         )
     )
+
+
+def encode_refresh_token(token: RefreshToken):
+    hash = sha256(settings.refresh_token_secret.encode())
+    hash.update(token.token.encode())
+    return hash.digest()
 
 
 async def _get_current_user(session: Session, token: str):
@@ -92,21 +100,13 @@ async def get_current_admin(user: CurrentUser):
 CurrentAdmin = Annotated[UserTable, Depends(get_current_admin)]
 
 
-async def new_refresh_token_for(session: Session, user: UserTable):
-    token = RefreshTokenTable(user=user)
-    session.add(token)
-    await session.commit()
-    await session.refresh(token)
-
-    return token
-
-
-async def get_refresh_token_by_id(session: Session, id: str):
+async def get_refresh_token_in_database(session: Session, public_token: RefreshToken):
     token = await session.scalar(
         select(RefreshTokenTable).where(
-            RefreshTokenTable.token == id,
+            RefreshTokenTable.token_hash == encode_refresh_token(public_token)
         )
     )
+
     if token and token.expires_at <= utc_now():
         await session.delete(token)
         await session.commit()
@@ -115,22 +115,39 @@ async def get_refresh_token_by_id(session: Session, id: str):
     return token
 
 
-async def exchange_refresh_token(session: Session, refresh_token: RefreshToken):
-    token = await get_refresh_token_by_id(session, refresh_token.token)
+async def exchange_refresh_token(session: Session, token: RefreshTokenTable):
     if not token or not token.user:
         raise AuthorizationError
 
     auth_token = AuthToken(sub=token.user.id, role=token.user.role)
-    await session.delete(token)
-    new_token = await new_refresh_token_for(session, token.user)
-    return (AuthTokenResponse(access_token=encode_token(auth_token)), new_token)
+    refresh_tok = RefreshToken()
+    token.token_hash = encode_refresh_token(refresh_tok)
+    token.expires_at = utc_now() + timedelta(days=14)
+    session.add(token)
+    await session.commit()
+
+    return (
+        AuthTokenResponse(access_token=encode_token(auth_token)),
+        refresh_tok,
+        token.expires_at,
+    )
 
 
-def send_refresh_token(token: RefreshTokenTable, response: Response):
+async def add_token_to_table(session: Session, user: UserTable, token: RefreshToken):
+    token_table = RefreshTokenTable(token_hash=encode_refresh_token(token), user=user)
+    session.add(token_table)
+    return token_table
+
+
+def send_refresh_token(
+    token: RefreshToken,
+    expires_at: Timestamp,
+    response: Response,
+):
     response.set_cookie(
         key="refresh_token",
         value=token.token,
-        expires=token.expires_at,
+        expires=expires_at,
         domain=settings.cookie_domain,
         httponly=True,
         samesite="none",
@@ -144,13 +161,16 @@ def delete_refresh_token(response: Response):
 
 
 async def get_refresh_token(session: SessionDep, refresh_token: str = Cookie()):
-    tok = await get_refresh_token_by_id(session, refresh_token)
+    tok = await get_refresh_token_in_database(
+        session,
+        RefreshToken(token=refresh_token),
+    )
     if not tok:
         raise AuthorizationError
-    return RefreshToken.model_validate(tok)
+    return tok
 
 
-RefreshTokenDep = Annotated[RefreshToken, Depends(get_refresh_token)]
+RefreshTokenDep = Annotated[RefreshTokenTable, Depends(get_refresh_token)]
 
 
 async def _login_inner(session: Session, username: str, password: str):
@@ -171,7 +191,11 @@ async def _login_inner(session: Session, username: str, password: str):
 
 async def login(session: Session, username: str, password: str, response: Response):
     user = await _login_inner(session, username, password)
-    refresh_token = await new_refresh_token_for(session, user)
     auth_token = AuthToken(sub=user.id, role=user.role)
-    send_refresh_token(refresh_token, response)
+
+    token = RefreshToken()
+    refresh_token = await add_token_to_table(session, user, token)
+    await session.commit()
+    send_refresh_token(token, refresh_token.expires_at, response)
+
     return AuthTokenResponse(access_token=encode_token(auth_token))

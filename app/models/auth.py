@@ -33,11 +33,12 @@ class AuthTokenResponse(Base):
     token_type: Literal["bearer"] = "bearer"
 
 
-class RefreshTokenBase(Base):
+class RefreshToken(Base):
     token: str = Field(default_factory=lambda: secrets.token_urlsafe(16), unique=True)
 
 
-class RefreshTokenTable(RefreshTokenBase, PrimaryKeyBase, table=True):
+class RefreshTokenTable(PrimaryKeyBase, table=True):
+    token_hash: bytes = Field(unique=True)
     expires_at: Timestamp = Field(
         default_factory=lambda: utc_now() + timedelta(days=14)
     )
@@ -45,7 +46,3 @@ class RefreshTokenTable(RefreshTokenBase, PrimaryKeyBase, table=True):
     user: UserTable | None = Relationship(
         sa_relationship_kwargs={"lazy": "selectin"},
     )
-
-
-class RefreshToken(RefreshTokenBase):
-    pass

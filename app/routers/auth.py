@@ -33,14 +33,17 @@ async def login(
     return await login_user(session, req.username, req.password, response)
 
 
-@router.post("/exchange", responses=responses(AuthorizationError), status_code=200)
-async def exchange(
+@router.post("/refresh", responses=responses(AuthorizationError), status_code=200)
+async def refresh(
     session: SessionDep,
     refresh_token: RefreshTokenDep,
     response: Response,
 ) -> AuthTokenResponse:
-    auth_token, new_refresh_token = await exchange_refresh_token(session, refresh_token)
-    send_refresh_token(new_refresh_token, response)
+    auth_token, new_refresh_token, expires_at = await exchange_refresh_token(
+        session,
+        refresh_token,
+    )
+    send_refresh_token(new_refresh_token, expires_at, response)
     return auth_token
 
 

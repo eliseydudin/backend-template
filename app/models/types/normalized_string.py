@@ -5,7 +5,7 @@ from pydantic import ValidatorFunctionWrapHandler, WrapValidator
 
 def normalize_string(input: Any, func: ValidatorFunctionWrapHandler):
     if isinstance(input, str):
-        return input.strip(" \n\t")
+        input = input.strip(" \n\t")
     return func(input)
 
 

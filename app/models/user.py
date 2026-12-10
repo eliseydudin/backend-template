@@ -31,7 +31,7 @@ class UserBase(Base):
         regex=USERNAME_REGEX,
     )
 
-    @field_validator("username", mode="before")
+    @field_validator("username", mode="after")
     @classmethod
     def validate_username(cls, username: str):
         if username[0].isdigit():

@@ -10,7 +10,8 @@ class Settings(BaseSettings):
 
     database_url: PostgresDsn
 
-    jwt_token: str
+    access_token_secret: str
+    refresh_token_secret: str
 
     debug: bool = False
 

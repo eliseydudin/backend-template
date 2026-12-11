@@ -1,5 +1,3 @@
-from typing import Literal
-
 from fastapi import APIRouter, Query
 
 from app.api.auth import CurrentAdmin
@@ -119,7 +117,7 @@ async def admin_change_role_by_id(
     admin: CurrentAdmin,
     session: SessionDep,
     id: SnowflakeId,
-    to: Literal[UserRole.USER, UserRole.ADMIN] = Query(default=UserRole.USER),
+    to: UserRole = Query(default=UserRole.USER),
 ) -> UserWithEnabledStatus:
     user = await change_user_role(
         session,

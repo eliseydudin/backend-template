@@ -4,7 +4,12 @@ from sqlmodel import col, select
 
 from app.api.hasher import hash_password
 from app.db import Session, get_session_ctx
-from app.lib.exceptions.http import ConflictError, ForbiddenError, NotFoundError
+from app.lib.exceptions.http import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ValidationError,
+)
 from app.lib.logger import get_logger
 from app.lib.snowflake import SnowflakeId
 from app.models.types.time import Timestamp
@@ -153,6 +158,11 @@ async def change_user_role(
     admin: UserTable,
     request: PatchUserRoleRequest,
 ):
+    if request.role == UserRole.SUPERUSER:
+        raise ValidationError(
+            errors=["Can't make the person a superuser via this endpoint"]
+        )
+
     user = await get_user_by_id(session, request.for_user, check_enabled=False)
     if not user:
         raise NotFoundError

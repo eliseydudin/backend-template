@@ -3,7 +3,7 @@ from enum import auto
 from pydantic import field_validator, model_validator
 from sqlmodel import Field
 
-from app.lib.snowflake import SnowflakeIdRequireStr
+from app.lib.snowflake import SnowflakeId
 from app.models.base import (
     Base,
     PrimaryKeyBase,
@@ -107,7 +107,7 @@ class UserCount(Base):
 
 
 class PatchUserRoleRequest(Base):
-    for_user: SnowflakeIdRequireStr
+    for_user: SnowflakeId
     role: UserRole
 
     @model_validator(mode="after")

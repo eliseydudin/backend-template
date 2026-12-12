@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     @field_validator("database_url", mode="after")
     @classmethod
     def validate_database_url(cls, value: PostgresDsn):
-        if value and value.scheme != "postgresql+asyncpg":
+        if value.scheme != "postgresql+asyncpg":
             raise ValueError("currently only the 'asyncpg' driver is supported")
         return value
 
@@ -38,4 +38,4 @@ class Settings(BaseSettings):
         return self
 
 
-settings = Settings()  # type: ignore
+settings = Settings()  # type: ignore[reportCallIssue]

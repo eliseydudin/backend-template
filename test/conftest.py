@@ -1,9 +1,11 @@
 import secrets
 
 import pytest
+from asgi_lifespan import LifespanManager
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Auth, Request
 
-from app.main import app
+from app.main import app as base_app
 from app.settings import settings
 
 
@@ -35,8 +37,14 @@ async def authenticate_client(
     return client
 
 
+@pytest.fixture(scope="session")
+async def app():
+    async with LifespanManager(base_app) as manager:
+        yield manager.app
+
+
 @pytest.fixture(scope="function")
-async def client():
+async def client(app: FastAPI):
     transport = ASGITransport(app)
     async with AsyncClient(
         transport=transport,

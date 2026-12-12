@@ -26,7 +26,7 @@ class AuthToken(Base):
 
 
 class AuthTokenResponse(Base):
-    model_config = {"alias_generator": None}  # noqa: RUF012
+    model_config = {"alias_generator": None}  # noqa: RUF012 # ty: ignore[invalid-assignment]
 
     access_token: str
     token_type: Literal["bearer"] = "bearer"

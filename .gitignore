@@ -14,3 +14,7 @@ wheels/
 
 # OS files
 .DS_Store
+
+# Testing
+report.xml
+.gitlab-ci-local

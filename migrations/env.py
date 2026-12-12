@@ -24,12 +24,12 @@ def get_database_url() -> str:
     return settings.database_url.unicode_string()
 
 
-def configure(**kwargs: object) -> None:
+def configure(**kwargs) -> None:
     context.configure(
         target_metadata=target_metadata,
         compare_type=True,
         compare_server_default=True,
-        **kwargs,  # type: ignore[arg-type]
+        **kwargs,  # type: ignore[invalid-argument-type]
     )
 
 

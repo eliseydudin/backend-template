@@ -8,15 +8,15 @@ from app.lib.snowflake import DefaultSnowflakeId, SnowflakeId
 
 
 class Base(SQLModel):
-    model_config = {
+    model_config = {  # ty: ignore[invalid-assignment]
         "alias_generator": to_camel,
         "populate_by_name": True,
         "from_attributes": True,
         "regex_engine": "python-re",
     }
 
-    @declared_attr  # type: ignore
-    def __tablename__(cls) -> str:  # type: ignore
+    @declared_attr.directive
+    def __tablename__(cls) -> str:  # type: ignore[reportIncompatibleVariableOverride]
         typename = cls.__name__.lower()
         if not typename.endswith("table"):
             raise ValueError("all table models should end with 'table'")

@@ -41,9 +41,8 @@ typecheck:
   extends: .check
   variables:
     DATABASE_URL: postgresql+asyncpg://app:app@postgres:5432/app_test
-    JWT_TOKEN: 0ffc6a517953f1f5
-    MACHINE_ID: 1312
-    ACCESS_TOKEN_SECRET: HsE2wrekB1c95A7oXQhYrQ
+    MACHINE_ID: 789
+    ACCESS_TOKEN_SECRET: XWz4Jqjnco+luoNuAcZUB9pXMyunMJ1QVS13EgWHLOQ=
     REFRESH_TOKEN_SECRET: h56MPsSKHQCGaWTC39bjfA
     SUPERUSER_USERNAME: admin
     SUPERUSER_PASSWORD: admin_L01xGg

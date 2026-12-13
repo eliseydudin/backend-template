@@ -3,6 +3,7 @@ from os import path
 from pydantic import field_validator, model_validator
 from pydantic_extra_types.dsn import PostgresDsn
 from pydantic_settings import BaseSettings
+from sqlmodel import Field
 
 
 class Settings(BaseSettings):
@@ -21,7 +22,7 @@ class Settings(BaseSettings):
     superuser_username: str | None = None
     superuser_password: str | None = None
 
-    machine_id: int
+    machine_id: int = Field(ge=0, lt=1024)
 
     @field_validator("database_url", mode="after")
     @classmethod

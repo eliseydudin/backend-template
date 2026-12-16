@@ -27,12 +27,11 @@ jobs:
       - name: Run tests
         run: uv run pytest --junitxml=report.xml test/unit
 
-      - name: Archive test results
-        uses: actions/upload-artifact@v7
+      - name: Test summary
+        uses: test-summary/action@v2
         with:
-          name: junit-results
-          path: report.xml
-        if: ${{ always() }}
+          paths: report.xml
+        if: always()
 
   integration:
     name: integration
@@ -64,9 +63,8 @@ jobs:
       - name: Run tests
         run: uv run pytest --junitxml=report.xml test/integration
 
-      - name: Archive test results
-        uses: actions/upload-artifact@v7
+      - name: Test summary
+        uses: test-summary/action@v2
         with:
-          name: junit-results
-          path: report.xml
-        if: ${{ always() }}
+          paths: report.xml
+        if: always()
